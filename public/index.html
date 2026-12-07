@@ -292,14 +292,18 @@ function query(tab, extra){
   return fetch(url).then(function(r){return r.json();});
 }
 
+var loadSeq = 0;
 function load(reset){
-  if (state.loading) return;
+  // 切换 tab 时即使上一次请求还在飞，也要发起新请求；用序号丢弃过期响应
+  if (state.loading && !reset) return;
+  var my = ++loadSeq;
   state.loading = true;
   if (reset){ state.items=[]; state.done=false; state.lastSeq=0;
     listEl.innerHTML='<div class="sk"><i></i><i></i></div><div class="sk"><i></i><i></i></div><div class="sk"><i></i><i></i></div>';
     $('#alertWrap').innerHTML='';
   }
   query(state.tab, reset?'':('&before='+(state.items.length?state.items[state.items.length-1].ts:''))).then(function(r){
+    if (my !== loadSeq) return;
     var items = r.items||[];
     if (reset){ state.items = items; renderList(true); state.lastSeq = r.lastSeq||0; }
     else { state.items = state.items.concat(items); appendItems(items); }
@@ -307,8 +311,9 @@ function load(reset){
     if (!items.length && reset) renderList(true);
     renderAlert();
   }).catch(function(){
+    if (my !== loadSeq) return;
     if (reset) listEl.innerHTML='<div class="empty"><b>⚠</b>连接失败，下拉重试</div>';
-  }).then(function(){ state.loading=false; });
+  }).then(function(){ if (my === loadSeq) state.loading=false; });
 }
 
 /* ── 指数 ── */
