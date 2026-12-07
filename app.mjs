@@ -369,6 +369,28 @@ const EV = [
     chain: ['通胀预期上行 → 长端利率承压 → 估值端先行收紧'], bull: [], bear: ['科技', '成长'], watch: ['是否伴随实际通胀数据超预期'] },
   { id: 'layoff', label: '裁员/重组', re: /裁员|layoff|重组计划|restructur/i, dir: 0, w: 2, scope: 'stock', horizon: '1日-1月',
     chain: ['短期：一次性费用 + 情绪利空', '中期：成本下降 → EPS 上修', '取决于是否伴随需求下滑'], bull: [], bear: [], watch: ['节省金额', '是否下调收入指引'] },
+  { id: 'chipPrice', label: '芯片/存储涨价', re: /(涨价|提价|价格上涨|上调报价|price (increase|hike))[^。；]{0,24}(芯片|存储|HBM|DRAM|NAND|memory|chip|晶圆|wafer)|(HBM|DRAM|NAND|memory)[^。；]{0,20}(涨价|供不应求|紧缺|shortage)/i, dir: 1, w: 2, scope: 'sector', horizon: '1日-3月',
+    chain: ['涨价 → 芯片厂毛利改善 → 设备与材料景气跟随'], bull: ['半导体', '存储'], bear: ['下游硬件成本'], watch: ['合约价环比', '库存周数'] },
+  { id: 'chipGlut', label: '芯片供过于求', re: /(降价|去库存|库存高企|供过于求|产能过剩|glut|oversupply|destocking)[^。；]{0,24}(芯片|存储|HBM|DRAM|NAND|memory|chip|晶圆)/i, dir: -1, w: 2, scope: 'sector', horizon: '1日-3月',
+    chain: ['供给过剩 → 价格下行 → 毛利率与产能利用率承压'], bull: [], bear: ['半导体'], watch: ['库存周数', '厂商减产公告'] },
+  { id: 'aiCapexUp', label: 'AI 资本开支上调', re: /(上调|提高|增加|扩大|raise[sd]?)[^。；]{0,16}(资本开支|capex|AI 投入|数据中心投资)|(资本开支|capex)[^。；]{0,12}(上调|增加)/i, dir: 1, w: 2, scope: 'sector', horizon: '1日-3月',
+    chain: ['capex 上调 → 算力/GPU 订单 → 云厂商与芯片链受益'], bull: ['AI/算力', '半导体'], bear: [], watch: ['云厂商季度 capex 指引', 'GPU 交付周期'] },
+  { id: 'aiCapexCut', label: 'AI 资本开支削减', re: /(削减|下调|放缓|冻结)[^。；]{0,16}(资本开支|capex|AI 投入|数据中心投资)/i, dir: -1, w: 2, scope: 'sector', horizon: '1日-3月',
+    chain: ['capex 削减 → 算力订单下修 → 芯片链估值承压'], bull: [], bear: ['AI/算力', '半导体'], watch: ['订单取消/递延', '云厂商指引'] },
+  { id: 'chipSubsidy', label: '芯片补贴/建厂', re: /(芯片法案|CHIPS Act|补贴|subsid)[^。；]{0,24}(建厂|工厂|fab|芯片|semiconductor)|(建厂|新厂|fab)[^。；]{0,16}(补贴|芯片法案)/i, dir: 1, w: 2, scope: 'sector', horizon: '1月-6月',
+    chain: ['补贴/扩产 → 设备订单与本土产能 → 中长期供给增加'], bull: ['半导体设备', '本土制造'], bear: [], watch: ['补贴落地金额', '设备招标节奏'] },
+];
+
+/* 重点板块：命中后提升事件权重，并补充板块专属传导链（用户关注半导体/AI） */
+const FOCUS = [
+  { key: 'semis', label: '半导体', mult: 1.3,
+    re: /(半导体|芯片|晶圆|光刻|封测|存储芯片|HBM|DRAM|NAND|EUV|chip|semiconductor|wafer|foundry|TSMC|台积电|Nvidia|英伟达|AMD|Intel|Micron|美光|ASML|Broadcom|博通|Qualcomm|高通|Applied Materials|Lam Research|KLA|SK Hynix|Samsung)/i,
+    chain: '半导体：订单/价格 → 设备与代工产能 → 毛利率与资本开支',
+    watch: ['晶圆价格与库存周期', '出口管制口径'] },
+  { key: 'ai', label: 'AI/算力', mult: 1.35,
+    re: /(人工智能|大模型|算力|数据中心|AI\b|artificial intelligence|LLM|inference|data cent(er|re)|OpenAI|Anthropic|Cerebras|Groq|TPU|GPU)/i,
+    chain: 'AI：资本开支 → 算力/GPU 需求 → 云厂商与芯片链',
+    watch: ['云厂商 capex 指引', 'GPU 供应与交付周期'] },
 ];
 
 /* 由公司名/代码推断所属板块（用于"受影响板块"） */
@@ -398,9 +420,16 @@ function analyze(item) {
       chain: ['停牌多因待披露重大信息或波动异常', '复牌后波动通常放大'], bull: [], bear: [], watch: ['复牌时间', '停牌原因公告'] }].concat(hits);
   }
   hits.sort((a, b) => b.w - a.w);
-  const top = hits.slice(0, 4);
+  let top = hits.slice(0, 4);
 
   const secs = sectorsOf(item);
+  // 重点板块加权：半导体 / AI 相关，事件权重放大（只放大板块与个股级事件，宏观事件不动）
+  const focus = FOCUS.filter((f) => f.re.test(text + ' ' + (item.tickers || []).join(' ')));
+  if (focus.length) {
+    const mult = Math.max(...focus.map((f) => f.mult));
+    top = top.map((e) => ({ ...e, w: +((e.w) * (e.scope === 'sector' || e.scope === 'stock' ? mult : 1)).toFixed(1) }));
+  }
+
   const an = {
     events: top.map((e) => ({ id: e.id, label: e.label, dir: e.dir, w: e.w })),
     dir: 'neutral', net: 0, strength: 0, scope: 'stock', horizon: '1日',
@@ -435,6 +464,11 @@ function analyze(item) {
     for (const s of e.bear || []) bear.add(s);
     for (const w of e.watch || []) watch.add(w);
   }
+  // 重点板块专属传导链与观察点
+  for (const f of focus) {
+    if (chain.length < 6 && !chain.includes(f.chain)) chain.push(f.chain);
+    for (const w of f.watch || []) watch.add(w);
+  }
   // 把这条新闻自身所在板块挂到对应一侧
   if (an.dir !== 'mixed' && secs.length) {
     if (an.dir === 'bull') secs.forEach((s) => bull.add(s));
@@ -449,7 +483,7 @@ function analyze(item) {
   an.confidence = Math.min(90, 42 + Math.min(top.length, 2) * 12 + (item.tier === 1 ? 10 : 0) + (hasNum ? 8 : 0) + (top[0].w === 3 ? 8 : 0));
 
   const dirTxt = an.dir === 'bull' ? '偏多' : an.dir === 'bear' ? '偏空' : '双向影响';
-  an.line = `${top.map((e) => e.label.replace('（观点类）', '')).join(' + ')} → ${dirTxt}（${an.strength === 3 ? '强' : an.strength === 2 ? '中' : '弱'}，${an.scope === 'market' ? '大盘' : an.scope === 'sector' ? '板块' : '个股'}）`;
+  an.line = `${top.map((e) => e.label.replace('（观点类）', '')).join(' + ')} → ${dirTxt}（${an.strength === 3 ? '强' : an.strength === 2 ? '中' : '弱'}，${an.scope === 'market' ? '大盘' : an.scope === 'sector' ? '板块' : '个股'}${focus.length ? '·' + focus.map((f) => f.label).join('/') : ''}）`;
   return an;
 }
 
