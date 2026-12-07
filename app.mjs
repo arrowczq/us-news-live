@@ -259,11 +259,11 @@ const NAME_SECTOR = [
 
 /* 事件库：每条都写明「为什么会影响价格」，方向与强度由事件本身决定 */
 const EV = [
-  { id: 'cut', label: '降息/宽松', re: /降息(?!预期(降温|后移|减弱|推迟|落空))|下调利率|rate cut|cuts? (interest )?rates|dovish|鸽派|宽松(?!预期)|降准/i, dir: 1, w: 3, scope: 'market', horizon: '1-3月',
+  { id: 'cut', label: '降息/宽松', re: /降息(?!预期(降温|后移|减弱|推迟|落空))|下调利率|rate cut|cuts? (interest )?rates|lower(s|ed)? (interest )?rates|rate (reduction|cut)|dovish|鸽派|宽松(?!预期)|降准/i, dir: 1, w: 3, scope: 'market', horizon: '1-3月',
     chain: ['无风险利率下行 → 折现率下降', '远期现金流权重变大，高估值成长股弹性最大', '美元走弱 → 大宗商品与新兴市场受益'],
     bull: ['半导体', '软件云', '生物科技', '中概股'], bear: ['银行净息差', '美元资产'],
     watch: ['点阵图中位数', '下次会议降息概率', '10 年美债收益率'] },
-  { id: 'hike', label: '加息/收紧', re: /加息(?!预期(升温|回落|上升|走高|增强|抬升|减弱|降温))|上调利率|rate hike|hikes? (interest )?rates|hawkish|鹰派|缩表/i, dir: -1, w: 3, scope: 'market', horizon: '1-3月',
+  { id: 'hike', label: '加息/收紧', re: /加息(?!预期(升温|回落|上升|走高|增强|抬升|减弱|降温))|上调利率|rate hike|hikes? (interest )?rates|raise(s|d)? (interest )?rates|rate (increase|hike)|hawkish|鹰派|缩表/i, dir: -1, w: 3, scope: 'market', horizon: '1-3月',
     chain: ['折现率上行 → 估值分母变大', '长久期成长股跌幅大于价值股', '融资成本上升压制高杠杆企业'],
     bull: ['银行净息差', '价值股'], bear: ['半导体', '软件云', '生物科技', 'REITs'],
     watch: ['核心 PCE 同比', '加息终点利率', '信用利差'] },
@@ -353,7 +353,7 @@ const EV = [
     chain: ['卖方观点 → 短期资金流与情绪', '无基本面增量，权重最低'], bull: [], bear: [], watch: ['是否伴随盈利预测下调'] },
   { id: 'contract', label: '中标/大额订单', re: /中标|获得[^。；]{0,14}(合同|订单)|wins?[^。；]{0,34}(contract|order|award)|awarded[^。；]{0,20}(contract|order)|contract award|(under|secure[sd]?|signs?|signed|receives?|lands?)[^。；]{0,16}contract/i, dir: 1, w: 2, scope: 'stock', horizon: '1日-4周',
     chain: ['在手订单增加 → 未来收入可见度提升'], bull: [], bear: [], watch: ['合同金额/年化', '交付节奏'] },
-  { id: 'partner', label: '合作/合资', re: /战略合作|合作协议|partnership|joint venture|达成合作/i, dir: 1, w: 1, scope: 'stock', horizon: '1日-4周',
+  { id: 'partner', label: '合作/合资', re: /战略合作|合作协议|partnership|joint venture|达成合作|联手|联盟|结盟|携手|合资/i, dir: 1, w: 1, scope: 'stock', horizon: '1日-4周',
     chain: ['渠道或技术互补，打开增量空间', '需看是否排他/有实质订单'], bull: [], bear: [], watch: ['是否有最低采购承诺'] },
   { id: 'breach', label: '安全/服务事故', re: /数据泄露|网络攻击|breach|hacked|宕机|outage|大规模故障/i, dir: -1, w: 1, scope: 'stock', horizon: '1日-2周',
     chain: ['短期声誉与赔付成本，监管关注'], bull: [], bear: [], watch: ['影响范围', '是否触发诉讼'] },
