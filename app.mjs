@@ -379,6 +379,8 @@ const EV = [
     chain: ['capex 削减 → 算力订单下修 → 芯片链估值承压'], bull: [], bear: ['AI/算力', '半导体'], watch: ['订单取消/递延', '云厂商指引'] },
   { id: 'chipSubsidy', label: '芯片补贴/建厂', re: /(芯片法案|CHIPS Act|补贴|subsid)[^。；]{0,24}(建厂|工厂|fab|芯片|semiconductor)|(建厂|新厂|fab)[^。；]{0,16}(补贴|芯片法案)/i, dir: 1, w: 2, scope: 'sector', horizon: '1月-6月',
     chain: ['补贴/扩产 → 设备订单与本土产能 → 中长期供给增加'], bull: ['半导体设备', '本土制造'], bear: [], watch: ['补贴落地金额', '设备招标节奏'] },
+  { id: 'delayFiling', label: '财报延期/审计风险', re: /(10-?Q|10-?K|年报|季报|财报)[^。；]{0,16}(延迟|推迟|延期|无法按期|无法按时|延后)|delay(s|ed|ing)? (its )?(10-?Q|10-?K|annual report|quarterly report|filing)|material weakness|审计师辞任/i, dir: -1, w: 2, scope: 'stock', horizon: '1日-2周',
+    chain: ['披露延期 → 财务可信度受质疑 → 监管与流动性风险上升'], bull: [], bear: ['个股'], watch: ['是否收到交易所警示', '审计师是否辞任'] },
 ];
 
 /* 重点板块：命中后提升事件权重，并补充板块专属传导链（用户关注半导体/AI） */
