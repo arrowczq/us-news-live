@@ -838,16 +838,69 @@ function startPoller(src) {
   run();
 }
 
+const IDX_MAP = { DJIA: '道琼斯', NDX: '纳斯达克', SPX: '标普500' };
+
+async function idxFromEastmoney() {
+  const txt = await httpGet('https://push2.eastmoney.com/api/qt/ulist.np/get?fltt=2&secids=100.DJIA,100.NDX,100.SPX&fields=f2,f3,f4,f12,f14', { timeout: 9000 });
+  const j = JSON.parse(txt);
+  const diff = j?.data?.diff || [];
+  if (!diff.length) throw new Error('empty');
+  return diff.map((d) => ({ code: d.f12, name: IDX_MAP[d.f12] || d.f14, price: d.f2, change: d.f4, pct: d.f3 }));
+}
+
+// 新浪美股（境外可访问，国内也快），字段：名称,现价,涨跌幅,时间,涨跌额,昨收,...
+async function idxFromSina() {
+  const txt = await httpGet('https://hq.sinajs.cn/list=gb_dji,gb_ixic,gb_inx', {
+    timeout: 9000, headers: { Referer: 'https://finance.sina.com.cn' },
+  });
+  const map = { gb_dji: 'DJIA', gb_ixic: 'NDX', gb_inx: 'SPX' };
+  const out = [];
+  for (const line of txt.split('\n')) {
+    const m = line.match(/hq_str_(\w+)="([^"]*)"/);
+    if (!m || !m[2]) continue;
+    const code = map[m[1]];
+    if (!code) continue;
+    const f = m[2].split(',');
+    const price = parseFloat(f[1]);
+    const pct = parseFloat(f[2]);
+    if (!(price > 0) || !Number.isFinite(pct)) continue;
+    out.push({ code, name: IDX_MAP[code], price, change: parseFloat(f[4]) || 0, pct });
+  }
+  if (!out.length) throw new Error('empty');
+  return out;
+}
+
+// 腾讯美股：v_usDJI="200~名称~代码~现价~昨收~今开~..."
+async function idxFromTencent() {
+  const txt = await httpGet('https://qt.gtimg.cn/q=usDJI,usIXIC,usINX', { timeout: 9000 });
+  const map = { usDJI: 'DJIA', usIXIC: 'NDX', usINX: 'SPX' };
+  const out = [];
+  for (const line of txt.split('\n')) {
+    const m = line.match(/v_(\w+)="([^"]*)"/);
+    if (!m) continue;
+    const code = map[m[1]];
+    if (!code) continue;
+    const f = m[2].split('~');
+    const price = parseFloat(f[3]);
+    const prev = parseFloat(f[4]);
+    if (!(price > 0)) continue;
+    const pct = prev > 0 ? ((price - prev) / prev) * 100 : 0;
+    out.push({ code, name: IDX_MAP[code], price, change: +(price - prev).toFixed(2), pct: +pct.toFixed(2) });
+  }
+  if (!out.length) throw new Error('empty');
+  return out;
+}
+
 async function refreshIndices() {
   try {
-    const txt = await httpGet('https://push2.eastmoney.com/api/qt/ulist.np/get?fltt=2&secids=100.DJIA,100.NDX,100.SPX&fields=f2,f3,f4,f12,f14', { timeout: 10000 });
-    const j = JSON.parse(txt);
-    const diff = j.data?.diff || [];
-    const map = { DJIA: '道琼斯', NDX: '纳斯达克', SPX: '标普500' };
-    state.indices = diff.map((d) => ({
-      code: d.f12, name: map[d.f12] || d.f14,
-      price: d.f2, change: d.f4, pct: d.f3,
-    }));
+    let list = null, err = '';
+    for (const fn of [idxFromEastmoney, idxFromSina, idxFromTencent]) {
+      try { list = await fn(); if (list && list.length) break; } catch (e) { err = e.message; list = null; }
+    }
+    if (!list || !list.length) throw new Error('all index sources failed: ' + err);
+    const order = ['DJIA', 'NDX', 'SPX'];
+    list.sort((a, b) => order.indexOf(a.code) - order.indexOf(b.code));
+    state.indices = list;
     state.indicesAt = Date.now();
     // 记录指数历史，用于"消息发布后大盘实际反应"的客观校准
     const g = (code) => { const x = state.indices.find((d) => d.code === code); return x && x.price > 0 ? x.price : 0; };
