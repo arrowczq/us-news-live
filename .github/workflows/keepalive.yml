@@ -1,0 +1,24 @@
+name: keepalive
+
+# Render 免费实例空闲 15 分钟会休眠；用 GitHub Actions 每 10 分钟 ping 一次，
+# 让服务与抓取进程保持常驻，同时这条 workflow 本身不消耗额外费用。
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping app
+        run: |
+          URL="${{ vars.APP_URL }}"
+          if [ -z "$URL" ]; then echo "APP_URL 变量未设置"; exit 0; fi
+          for i in 1 2 3; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 55 "$URL/api/health" || true)
+            echo "attempt $i -> $code"
+            [ "$code" = "200" ] && exit 0
+            sleep 20
+          done
+          echo "ping failed (service may be cold-starting)"; exit 0
